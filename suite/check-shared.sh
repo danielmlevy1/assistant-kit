@@ -2,9 +2,10 @@
 # Checks that this repo's copies of the suite's shared files match the master
 # copies in danielmlevy1/assistant-kit (suite/). Every app's CI runs it:
 #
-#   curl -fsSL https://raw.githubusercontent.com/danielmlevy1/assistant-kit/main/suite/check-shared.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/danielmlevy1/assistant-kit/main/suite/check-shared.sh -o check-shared.sh && bash check-shared.sh
 #
-# Add --fix (… | bash -s -- --fix) to copy the masters over the local copies.
+# (Download first: piping curl into bash would pass when the download fails.)
+# Add --fix to copy the masters over the local copies.
 # To change a shared file: edit the master here, merge, then run --fix in each repo.
 set -euo pipefail
 BASE="${SUITE_SHARED_BASE:-https://raw.githubusercontent.com/danielmlevy1/assistant-kit/main/suite}"

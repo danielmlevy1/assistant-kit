@@ -10,7 +10,7 @@ master; each repo's CI runs `check-shared.sh`, which fails when a copy differs.
 
 To change one: edit it here and merge, then in each repo run
 
-    curl -fsSL https://raw.githubusercontent.com/danielmlevy1/assistant-kit/main/suite/check-shared.sh | bash -s -- --fix
+    curl -fsSL https://raw.githubusercontent.com/danielmlevy1/assistant-kit/main/suite/check-shared.sh -o /tmp/cs.sh && bash /tmp/cs.sh --fix
 
 and commit the result. Never edit a repo's copy on its own. These files are not
 part of the npm package (`files` is `dist` only).

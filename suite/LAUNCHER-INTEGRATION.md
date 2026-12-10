@@ -10,7 +10,7 @@ accurate. If your app changes something covered here, update this file in the sa
 kit). Each repo commits an identical copy, and each repo's CI runs the kit's `suite/check-shared.sh`,
 which fails when a copy differs from the master (it checks the shared `auth-handoff.tsx` too). To change
 the contract: edit the master in assistant-kit and merge, then in each repo run
-`curl -fsSL https://raw.githubusercontent.com/danielmlevy1/assistant-kit/main/suite/check-shared.sh | bash -s -- --fix`
+`curl -fsSL https://raw.githubusercontent.com/danielmlevy1/assistant-kit/main/suite/check-shared.sh -o /tmp/cs.sh && bash /tmp/cs.sh --fix`
 and commit. Never edit a repo's copy on its own.
 
 ---
