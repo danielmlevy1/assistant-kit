@@ -82,3 +82,10 @@ export const { GET, POST, OPTIONS } = createAssistantRoutes({ app: "recipes", to
 ## Releasing
 
 Bump `version`, `npm run build`, merge to main, then update the commit sha in each app's `package.json` (and `npm install` to refresh the lockfile). The daily check reports each app's `toolsVersion`, so a lagging app shows up there.
+
+## Suite shared files
+
+`suite/` holds the master copies of files every app keeps identical (the
+integration contract `LAUNCHER-INTEGRATION.md` and `auth-handoff.tsx`). Each
+app's CI runs `suite/check-shared.sh` and fails when its copy drifts. See
+`suite/README.md`. Not part of the npm package.
