@@ -75,9 +75,13 @@ export const { GET, POST, OPTIONS } = createAssistantRoutes({ app: "recipes", to
 
 `verifyUser(request)` returns `{ uid }` or null. `nonceStore.burn(uid, nonce, expiresAt)` must be atomic (a Firestore `create()`).
 
+## Error logs
+
+`safeError(err)` (also at `@daniellevy/assistant-kit/safe-error`, no zod) turns an error into its kind, code and place, never its message, which can quote private records. Unexpected tool failures are logged with it.
+
 ## Conformance
 
-`runConformance({ url, token, fetch? })` checks the manifest, auth, unknown tools, every read probe, and that a write probe's proposal is refused when tampered with or unsigned. It never executes a write. Apps run it in vitest with `handlerFetch(routes)`; the proxy's daily check imports `@daniellevy/assistant-kit/conformance` (no zod needed) and runs the same checks over HTTPS.
+`runConformance({ url, token, fetch? })` checks the manifest, auth, unknown tools, every read probe, and that every write probe's proposal is refused when tampered with or unsigned. In an app's own tests pass `writeInputs` (a valid input for every write tool, by name): then every write is tried, and one left out fails. It never executes a write. Apps run it in vitest with `handlerFetch(routes)`; the proxy's daily check imports `@daniellevy/assistant-kit/conformance` (no zod needed) and runs the same checks over HTTPS.
 
 ## Releasing
 

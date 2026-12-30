@@ -18,7 +18,7 @@ and commit. Never edit a repo's copy on its own.
 ## 1. The system at a glance
 
 ```
-  You ─► Launcher (www.daniellevy.app)        Each APP (same site, /<app>)
+  You ─► Launcher (samwise.run)               Each APP (same site, /<app>)
          │  <app-agent scope="all">             │  <app-agent scope="X">  (same assistant)
          │                                      │  SSO: one sign-in for the whole suite
          └──────────────┬───────────────────────┘
@@ -28,7 +28,7 @@ and commit. Never edit a repo's copy on its own.
                         │  typed tools, named <app>__<tool>
        ┌────────────────┼──────────────────────────┬──────────────────────────┐
        ▼                ▼                          ▼                          ▼
-   App tool routes   Tools in the proxy         Money (read-only link)     Holdings bridge
+   App tool routes   Tools in the proxy         Money (its own link)       Holdings bridge
    (assistant-kit)   travel__, assistant__,     money__*                   holdings__ask → Tax's
    tax, insurance,   mail__, calendar__          GET/POST /money/api/        /tax/api/holdings-agent-task
    recipes, media                                link/assistant
@@ -56,7 +56,7 @@ and commit. Never edit a repo's copy on its own.
 - **Firebase project:** `travel-companion-23697` (ALL apps share it). Owner UID: `WtoffYfQTdQveyKzJnc5XRIqYRA2`.
 - **Shared proxy:** `https://tax-ten-mu.vercel.app` (endpoints above). Owned by the launcher session (`~/launcher-proxy`). Apps call it; they never hold the Gemini key or the service account.
 - **Agent bundle:** `https://launcher-site-nu.vercel.app/app-agent.js` — the `<app-agent>` web component. Embed it; never fork it. (It also floats the shared **Apps** + **Agent** buttons on every app — don't re-add them.)
-- **Suite menu:** `https://daniellevy.app/suite/menu.js` — one swipe-in drawer listing the launcher and every app (2026-11-17). `app-agent.js` loads it in every app and its bottom-left **Apps** button (formerly 🏠 Portal) opens it; a swipe in from the left edge opens it too. It lists the app's own top-bar sections (`.ds-nav-links a`, or any `[data-suite-section]` link or button) above the apps, so an app's ☰ should call `window.SuiteMenu.open()` (falling back to its own drawer). Apps without `<app-agent>` add `<script src="https://daniellevy.app/suite/menu.js?v=1" defer>` to their root layout. On a computer (900px and wider) the same script also shows a thin side bar of app icons down the left edge (Maurice's style; the page gets a 56px left margin; the agent's Apps button steps aside). Turn it off for a page with `SuiteMenuConfig.rail = false`; keep any fixed, full-width element clear of the left 56px when it's on (`html.sm-rail-on`).
+- **Suite menu:** `https://samwise.run/suite/menu.js` — one swipe-in drawer listing the launcher and every app (2026-11-17). `app-agent.js` loads it in every app and its bottom-left **Apps** button (formerly 🏠 Portal) opens it; a swipe in from the left edge opens it too. It lists the app's own top-bar sections (`.ds-nav-links a`, or any `[data-suite-section]` link or button) above the apps, so an app's ☰ should call `window.SuiteMenu.open()` (falling back to its own drawer). Apps without `<app-agent>` add `<script src="https://samwise.run/suite/menu.js?v=1" defer>` to their root layout. On a computer (900px and wider) the same script also shows a thin side bar of app icons down the left edge (Maurice's style; the page gets a 56px left margin; the agent's Apps button steps aside). Turn it off for a page with `SuiteMenuConfig.rail = false`; keep any fixed, full-width element clear of the left 56px when it's on (`html.sm-rail-on`).
 - **Design system:** `https://launcher-site-nu.vercel.app/design-tokens.css` + **`DESIGN-SYSTEM.md`** — the single source of truth for the suite's look (dark-first Inter palette, rounded cards, top-bar→hamburger nav). Every app `@import`s the tokens and references the vars; never hardcode colors/fonts/spacing or fork the token file. See DESIGN-SYSTEM.md to adopt.
 - **Auth model:** all apps authenticate the same Firebase user. Cookie apps mint a `__session` cookie from an ID token; the client-auth app (Travel) uses client-side Firebase persistence.
 
@@ -89,7 +89,7 @@ server, stripped immediately on arrival). Your app catches it on load:
   `signInWithCustomToken` client-side.
 
 **One sign-in (2026-11):** the launcher keeps a site-wide `__suite` cookie (Firebase session cookie,
-14 days, `Path=/`, HttpOnly) on `www.daniellevy.app`, so every cookie app opens signed in with no
+14 days, `Path=/`, HttpOnly) on `samwise.run` (and its own on `www.daniellevy.app`, the old address), so every cookie app opens signed in with no
 sign-in page in between:
 - **Minting:** the launcher POSTs its ID token to `/auth/suite` (rewrite → proxy
   `api/suite-session.js`, which checks ALLOWED_UIDS and refuses restricted accounts and other sites)
@@ -132,17 +132,43 @@ The assistant reaches an app ONLY through typed tools (`<app>__<tool>`). Four ki
 - **Tools in the proxy:** when the data lives where the proxy can reach it directly (registry
   `toolsInProxy: true`): Travel (`api/_travel-tools.js`), to-dos / bills / orders (`api/_home-tools.js`),
   mail and calendar (`api/_mailcal.js`).
-- **Read-only link:** Money (`money__*`, `api/_money-tools.js` → `GET/POST /money/api/link/assistant`,
-  Bearer `MONEY_LINK_TOKEN`, owner only). Reads only; edits stay in Money's own chat.
+- **Money's link:** `money__*`, `api/_money-tools.js` → `GET/POST /money/api/link/assistant`, Bearer
+  `MONEY_LINK_TOKEN`, owner only. Reads, plus proposed edits to transactions (category, business and
+  investment tags) that Money signs, runs once on confirm and can undo. Money also keeps its own chat.
 - **Bridge (legacy, Holdings only):** `holdings__ask` sends a sentence to Tax's
   `/tax/api/holdings-agent-task` (§4) until entities and deals get their own tools.
+
+What each app gives the assistant. **Tests read this table** (launcher-proxy's against the registry, each kit
+app's against its own tools), so a change here or in the code fails CI until the two agree:
+
+<!-- assistant-tools:start -->
+| App | How | Address | Can change things |
+|---|---|---|---|
+| tax | app route | `/tax/api/assistant` | yes |
+| insurance | app route | `/insurance/api/assistant-tools` | yes |
+| recipes | app route | `/recipes/api/assistant` | yes |
+| media | app route | `/media/api/assistant` | yes |
+| travel | in the proxy | `api/_travel-tools.js` | yes |
+| assistant | in the proxy | `api/_home-tools.js` | yes |
+| mail | in the proxy | `api/_mailcal.js` | yes |
+| calendar | in the proxy | `api/_mailcal.js` | yes |
+| money | Money's link | `/money/api/link/assistant` | yes |
+| holdings | bridge | `/tax/api/holdings-agent-task` | yes |
+<!-- assistant-tools:end -->
+
+Who says yes (2026-12): in the in-app panel, the confirm card. In claude.ai and Duet, `suite__confirm_changes`
+after he agrees in the chat, except for what the proxy keeps for his own tap on the home page
+(`needsHisTap` in `api/mcp.js`: money, tax, holdings, bills, the assistant's memory, and anything that emails
+someone). The assistant's own memory follows the same rule, except a "remember that…" he types himself.
 
 Rules for every write tool: it only **proposes**; the confirm-card summary comes from the tool's
 `propose`, never the model; confirm tokens are the kit's (bound to uid + app) and nonces burn once in
 the app's `*_agent_nonces` (`v2-` prefix); every write has an `undo` naming its inverse (create ↔
 archive, updates put back `before`) unless its summary says it's permanent, and the app's tests check
 that; a Storage path the assistant passes must be the user's own (`ownPath`). Keep a `probe` on at least
-one read and one write tool; `npm test` runs the kit's conformance checks and the proxy runs them daily.
+one read and one write tool; `npm test` runs the kit's conformance checks with `writeInputs`, a valid input
+for EVERY write tool (one left out fails), and the proxy runs the probes daily. Log errors with the kit's
+`safeError` (kind, code, place), never the error or its message: those quote private records.
 
 ### 3f. The "don't break" list
 - `/auth/session`, `/api/agent-token` and your assistant tool route must stay **exempt in `middleware.ts`**
@@ -194,7 +220,7 @@ re-sends exactly one signed action. Don't build new sub-agents: add assistant to
 | Sign-in | ✅ cookie | ✅ client auth | ✅ cookie | ✅ cookie | ✅ cookie | own (Google + code) |
 | Same site (basePath) | ✅ `/tax` | ✅ `/travel` | ✅ `/insurance` | ✅ `/recipes` | ✅ `/media` | ✅ `/money` |
 | In-app `<AgentEmbed>` | ✅ | ✅ | ✅ | ✅ | ✅ | own chat (edits) |
-| Assistant tools | ✅ `/tax/api/assistant` + `holdings__ask` | ✅ in proxy | ✅ `/api/assistant-tools` | ✅ `/api/assistant` | ✅ `/api/assistant` | ✅ read-only link |
+| Assistant tools | ✅ `/tax/api/assistant` + `holdings__ask` | ✅ in proxy | ✅ `/api/assistant-tools` | ✅ `/api/assistant` | ✅ `/api/assistant` | ✅ its own link |
 | Contract copy checked in CI | ✅ | ✅ | ✅ | ✅ | ✅ | n/a |
 
 Charity is owned solely by **Tax** (`tx_charity_pledges`, `tx_donations`); the family's ledger (`fc_`) is a

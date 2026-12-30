@@ -12,6 +12,12 @@ export interface ConformanceOptions {
     /** Bearer credential for a real user. */
     token: string;
     fetch?: typeof fetch;
+    /**
+     * For an app's own tests: a valid input for every write tool, by name. With it, each write is
+     * proposed and its tampered and unsigned copies must be refused; a write left out fails the run.
+     * Without it (the daily check of a live app) only the tools that declare a probe are tried.
+     */
+    writeInputs?: Record<string, unknown>;
 }
 export interface ConformanceCheck {
     name: string;

@@ -1,4 +1,5 @@
 export { canonical } from "./canonical.js";
+export { safeError } from "./safe-error.js";
 export {
   TOKEN_TTL_MS,
   explainTokenFailure,
