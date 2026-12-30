@@ -25,7 +25,16 @@ describe("runConformance", () => {
     };
     const r = await runConformance({ url: URL_, token: "u1", fetch: handlerFetch(naive) });
     expect(r.ok).toBe(false);
-    expect(r.checks.find((c) => c.name === "refuses a tampered proposal")?.ok).toBe(false);
+    expect(r.checks.find((c) => c.name === "refuses a tampered proposal: add_item")?.ok).toBe(false);
+  });
+
+  it("with writeInputs, tries every write and fails one that is left out, unknown or broken", async () => {
+    const { routes, items } = sampleApp();
+    const run = (writeInputs: Record<string, unknown>) => runConformance({ url: URL_, token: "u1", fetch: handlerFetch(routes), writeInputs });
+    const failed = async (w: Record<string, unknown>) => (await run(w)).checks.filter((c) => !c.ok).map((c) => c.name);
+    expect(await failed({ add_item: { name: "x" }, remove_item: { id: "a" } })).toEqual(["tries restore_item"]);
+    expect(await failed({ add_item: { name: "x" }, remove_item: { id: "a" }, restore_item: { id: "nope" }, gone: {} })).toEqual(["tries gone", "propose restore_item"]);
+    expect(items).toHaveLength(1);
   });
 
   it("fails an unreachable manifest", async () => {

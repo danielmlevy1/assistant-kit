@@ -25,7 +25,7 @@ export interface AssistantRoutesOptions {
     nonceStore: NonceStore;
     /** Defaults to process.env.AGENT_CONFIRM_SECRET. */
     secret?: () => string | undefined;
-    /** Log unexpected failures (never user data). Defaults to console.error. */
+    /** Log unexpected failures. Defaults to console.error with safeError: kind, code and place, never the message. */
     onError?: (err: unknown, tool?: string) => void;
 }
 export interface AssistantRoutes {

@@ -15,6 +15,12 @@ export interface ConformanceOptions {
   /** Bearer credential for a real user. */
   token: string;
   fetch?: typeof fetch;
+  /**
+   * For an app's own tests: a valid input for every write tool, by name. With it, each write is
+   * proposed and its tampered and unsigned copies must be refused; a write left out fails the run.
+   * Without it (the daily check of a live app) only the tools that declare a probe are tried.
+   */
+  writeInputs?: Record<string, unknown>;
 }
 
 export interface ConformanceCheck {
@@ -74,20 +80,25 @@ export async function runConformance(opts: ConformanceOptions): Promise<Conforma
     check("has a read probe", false, "no read tool declares a probe");
   }
 
-  const write = manifest.tools.find((x) => x.kind === "write" && x.probe !== undefined);
-  if (write) {
-    const proposed = await post({ tool: write.name, input: write.probe });
+  const writes = manifest.tools.filter((x) => x.kind === "write");
+  const inputs = opts.writeInputs;
+  const tried = inputs ? writes.filter((x) => x.name in inputs) : writes.filter((x) => x.probe !== undefined);
+  if (inputs) {
+    for (const t of writes.filter((x) => !(x.name in inputs))) check(`tries ${t.name}`, false, "no input for it in writeInputs");
+    for (const name of Object.keys(inputs)) if (!writes.some((x) => x.name === name)) check(`tries ${name}`, false, "writeInputs names a write tool this app doesn't have");
+  }
+  for (const t of tried) {
+    const proposed = await post({ tool: t.name, input: inputs ? inputs[t.name] : t.probe });
     const proposal = proposed.data.proposal;
-    if (check(`propose ${write.name}`, proposed.status === 200 && typeof proposal?.confirmToken === "string", proposed.data.error ?? `HTTP ${proposed.status}`)) {
+    if (check(`propose ${t.name}`, proposed.status === 200 && typeof proposal?.confirmToken === "string", proposed.data.error ?? `HTTP ${proposed.status}`)) {
       const tampered = await post({ execute: { ...proposal, summary: `${proposal.summary} (tampered)` } });
-      check("refuses a tampered proposal", tampered.status === 403 && tampered.data.code === "confirm_token_mismatch", `HTTP ${tampered.status} ${tampered.data.code ?? ""}`.trim());
+      check(`refuses a tampered proposal: ${t.name}`, tampered.status === 403 && tampered.data.code === "confirm_token_mismatch", `HTTP ${tampered.status} ${tampered.data.code ?? ""}`.trim());
       const { confirmToken: _drop, ...unsigned } = proposal;
       const missing = await post({ execute: unsigned });
-      check("refuses an unsigned proposal", missing.status === 403 && missing.data.code === "confirm_token_missing", `HTTP ${missing.status} ${missing.data.code ?? ""}`.trim());
+      check(`refuses an unsigned proposal: ${t.name}`, missing.status === 403 && missing.data.code === "confirm_token_missing", `HTTP ${missing.status} ${missing.data.code ?? ""}`.trim());
     }
-  } else if (manifest.tools.some((x) => x.kind === "write")) {
-    check("has a write probe", false, "no write tool declares a probe");
   }
+  if (writes.length && !tried.length) check("has a write probe", false, "no write tool declares a probe");
 
   return { ok: checks.every((c) => c.ok), app: manifest.app, toolsVersion: manifest.toolsVersion, checks };
 }

@@ -11,6 +11,7 @@
  *
  * Errors are always { ok: false, code, error } with 400 / 401 / 403 / 422 / 500.
  */
+import { safeError } from "./safe-error.js";
 import { ZodError } from "zod";
 import { explainTokenFailure, mintConfirmToken, verifyConfirmToken, } from "./confirm-token.js";
 import { buildManifest, ToolError } from "./tool.js";
@@ -36,7 +37,7 @@ export function createAssistantRoutes(opts) {
     const manifest = buildManifest(opts.app, opts.tools);
     const byName = new Map(opts.tools.map((t) => [t.name, t]));
     const secret = opts.secret ?? (() => process.env.AGENT_CONFIRM_SECRET);
-    const onError = opts.onError ?? ((err, tool) => console.error(`[assistant-kit] ${opts.app}${tool ? `/${tool}` : ""}`, err));
+    const onError = opts.onError ?? ((err, tool) => console.error(`[assistant-kit] ${opts.app}${tool ? `/${tool}` : ""}`, safeError(err)));
     async function runSafely(tool, fn) {
         try {
             return await fn();
